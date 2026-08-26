@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -27,11 +28,13 @@ type Options struct {
 }
 
 type Progress struct {
-	Percent float64 `json:"percent"`
-	Speed   string  `json:"speed"`
-	ETA     string  `json:"eta"`
-	Status  string  `json:"status"` // "downloading" | "postprocessing" | "done" | "error"
-	Line    string  `json:"line"`
+	Percent  float64 `json:"percent"`
+	Speed    string  `json:"speed"`
+	ETA      string  `json:"eta"`
+	Status   string  `json:"status"` // "downloading" | "postprocessing" | "done" | "error"
+	Line     string  `json:"line"`
+	Filename string  `json:"filename,omitempty"`
+	FilePath string  `json:"filePath,omitempty"`
 }
 
 var progressRe = regexp.MustCompile(`\[download\]\s+(\d+\.\d)%.*?of.*?(?:at\s+([\d.]+\S*iB/s))?.*?(?:ETA\s+(\S+))?`)
@@ -54,10 +57,17 @@ func Run(ctx context.Context, cancelCtx context.Context, ytDlpPath string, opts 
 	}
 
 	scanner := bufio.NewScanner(stdout)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	var lastFilePath string
+	var lastFilename string
 	for scanner.Scan() {
 		line := scanner.Text()
 		p := parseLine(line)
+		if p.FilePath != "" {
+			lastFilePath = p.FilePath
+		}
+		if p.Filename != "" {
+			lastFilename = p.Filename
+		}
 		wailsruntime.EventsEmit(ctx, "download:progress", p)
 	}
 
@@ -72,7 +82,12 @@ func Run(ctx context.Context, cancelCtx context.Context, ytDlpPath string, opts 
 		return err
 	}
 
-	wailsruntime.EventsEmit(ctx, "download:progress", Progress{Status: "done", Percent: 100})
+	wailsruntime.EventsEmit(ctx, "download:progress", Progress{
+		Status:   "done",
+		Percent:  100,
+		Filename: lastFilename,
+		FilePath: lastFilePath,
+	})
 	return nil
 }
 
@@ -98,25 +113,58 @@ func buildArgs(opts Options) []string {
 	return args
 }
 
+var (
+	destRe   = regexp.MustCompile(`\[download\]\s+Destination:\s+(.+)`)
+	mergedRe = regexp.MustCompile(`\[Merger\]\s+Merging formats into "(.+)"`)
+	ffmpegRe = regexp.MustCompile(`\[ExtractAudio\]\s+Destination:\s+(.+)`)
+	alreadyRe = regexp.MustCompile(`\[download\]\s+(.+)\s+has already been downloaded`)
+)
+
 func parseLine(line string) Progress {
+	var filePath, filename string
+	if m := destRe.FindStringSubmatch(line); m != nil {
+		filePath = strings.TrimSpace(m[1])
+	} else if m := mergedRe.FindStringSubmatch(line); m != nil {
+		filePath = strings.TrimSpace(m[1])
+	} else if m := ffmpegRe.FindStringSubmatch(line); m != nil {
+		filePath = strings.TrimSpace(m[1])
+	} else if m := alreadyRe.FindStringSubmatch(line); m != nil {
+		filePath = strings.TrimSpace(m[1])
+	}
+
+	if filePath != "" {
+		filename = filepath.Base(filePath)
+	}
+
 	if strings.Contains(line, "[download]") {
 		if m := progressRe.FindStringSubmatch(line); m != nil {
 			pct, _ := strconv.ParseFloat(m[1], 64)
 			return Progress{
-				Percent: pct,
-				Speed:   m[2],
-				ETA:     m[3],
-				Status:  "downloading",
-				Line:    line,
+				Percent:  pct,
+				Speed:    m[2],
+				ETA:      m[3],
+				Status:   "downloading",
+				Line:     line,
+				FilePath: filePath,
+				Filename: filename,
 			}
 		}
 	}
 	if strings.Contains(line, "[ExtractAudio]") || strings.Contains(line, "[Merger]") || strings.Contains(line, "[ffmpeg]") {
-		return Progress{Status: "postprocessing", Line: line}
+		return Progress{
+			Status:   "postprocessing",
+			Line:     line,
+			FilePath: filePath,
+			Filename: filename,
+		}
 	}
-	return Progress{Status: "downloading", Line: line}
+	return Progress{
+		Status:   "downloading",
+		Line:     line,
+		FilePath: filePath,
+		Filename: filename,
+	}
 }
-
 func FormatFromString(s string) (Format, error) {
 	switch s {
 	case string(FormatVideoBest):

@@ -39,8 +39,16 @@
       <button id="cancelBtn" class="cancel-btn">Cancel</button>
     </section>
 
-    <ul id="history" class="history"></ul>
-  </main>
+    <section class="downloads-section">
+      <div class="downloads-header">
+        <span class="downloads-title">Downloaded Files</span>
+        <button id="clearHistoryBtn" class="link-btn link-btn--dim hidden">Clear</button>
+      </div>
+      <ul id="downloadList" class="download-list">
+        <li class="empty-state" id="emptyState">No downloaded files yet</li>
+      </ul>
+    </section>
+    <ul id="history" class="history hidden"></ul>
 
   <script src="main.js"></script>
 </body>

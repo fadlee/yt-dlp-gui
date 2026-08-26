@@ -3,14 +3,15 @@ package main
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 
 	"yt-dlp-gui/internal/downloader"
 	"yt-dlp-gui/internal/updater"
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
-
 type App struct {
 	ctx        context.Context
 	cancel     context.CancelFunc
@@ -104,4 +105,42 @@ func (a *App) CancelDownload() {
 	if a.cancel != nil {
 		a.cancel()
 	}
+}
+
+// OpenFile opens the downloaded file with the default system application.
+func (a *App) OpenFile(filePath string) error {
+	if filePath == "" {
+		return nil
+	}
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("cmd", "/c", "start", "", filePath)
+	case "darwin":
+		cmd = exec.Command("open", filePath)
+	default: // linux, bsd
+		cmd = exec.Command("xdg-open", filePath)
+	}
+	return cmd.Start()
+}
+
+// OpenFolder reveals the file in the file manager or opens its directory.
+func (a *App) OpenFolder(filePath string) error {
+	if filePath == "" {
+		return nil
+	}
+	dir := filePath
+	if fi, err := os.Stat(filePath); err == nil && !fi.IsDir() {
+		dir = filepath.Dir(filePath)
+	}
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("explorer", "/select,", filePath)
+	case "darwin":
+		cmd = exec.Command("open", "-R", filePath)
+	default: // linux
+		cmd = exec.Command("xdg-open", dir)
+	}
+	return cmd.Start()
 }

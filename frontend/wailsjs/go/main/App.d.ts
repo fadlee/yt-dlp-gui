@@ -5,6 +5,10 @@ export function CancelDownload():Promise<void>;
 
 export function DefaultDownloadFolder():Promise<string>;
 
+export function OpenFile(arg1:string):Promise<void>;
+
+export function OpenFolder(arg1:string):Promise<void>;
+
 export function PickDownloadFolder():Promise<string>;
 
 export function StartDownload(arg1:string,arg2:string,arg3:string):Promise<void>;

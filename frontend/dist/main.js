@@ -10,6 +10,9 @@ const els = {
   progressBar: document.getElementById("progressBar"),
   progressPct: document.getElementById("progressPct"),
   progressExtra: document.getElementById("progressExtra"),
+  downloadList: document.getElementById("downloadList"),
+  emptyState: document.getElementById("emptyState"),
+  clearHistoryBtn: document.getElementById("clearHistoryBtn"),
   history: document.getElementById("history"),
 };
 
@@ -18,7 +21,19 @@ let state = {
   outputDir: "",
   ytDlpReady: false,
   downloading: false,
+  currentUrl: "",
+  downloads: loadStoredDownloads(),
 };
+
+renderDownloadList();
+
+if (els.clearHistoryBtn) {
+  els.clearHistoryBtn.addEventListener("click", () => {
+    state.downloads = [];
+    saveStoredDownloads();
+    renderDownloadList();
+  });
+}
 
 // -- updater status -----------------------------------------------------
 
@@ -73,6 +88,7 @@ els.downloadBtn.addEventListener("click", async () => {
   const url = els.urlInput.value.trim();
   if (!url || state.downloading) return;
 
+  state.currentUrl = url;
   state.downloading = true;
   updateDownloadButton();
   els.progressSection.classList.remove("hidden");
@@ -99,8 +115,15 @@ window.runtime.EventsOn("download:progress", (p) => {
     els.progressExtra.textContent = "Converting…";
   } else if (p.status === "done") {
     setProgress(100, "", "");
-    addHistory(els.urlInput.value.trim());
+    const name = p.filename || p.filePath || state.currentUrl;
+    addDownloadItem({
+      name: name,
+      path: p.filePath || (state.outputDir ? `${state.outputDir}/${name}` : name),
+      url: state.currentUrl,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    });
     els.urlInput.value = "";
+    state.currentUrl = "";
     finishDownload();
   } else if (p.status === "cancelled") {
     addHistory("Cancelled", true);
@@ -143,6 +166,90 @@ function addHistory(text, isError = false) {
   li.textContent = text;
   if (isError) li.classList.add("is-error");
   els.history.prepend(li);
+}
+
+function loadStoredDownloads() {
+  try {
+    return JSON.parse(localStorage.getItem("yt_dlp_downloads") || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredDownloads() {
+  try {
+    localStorage.setItem("yt_dlp_downloads", JSON.stringify(state.downloads.slice(0, 50)));
+  } catch {}
+}
+
+function addDownloadItem(item) {
+  state.downloads.unshift(item);
+  saveStoredDownloads();
+  renderDownloadList();
+}
+
+function renderDownloadList() {
+  if (!els.downloadList) return;
+  els.downloadList.innerHTML = "";
+  if (!state.downloads || state.downloads.length === 0) {
+    if (els.clearHistoryBtn) els.clearHistoryBtn.classList.add("hidden");
+    const empty = document.createElement("li");
+    empty.className = "empty-state";
+    empty.textContent = "No downloaded files yet";
+    els.downloadList.appendChild(empty);
+    return;
+  }
+
+  if (els.clearHistoryBtn) els.clearHistoryBtn.classList.remove("hidden");
+  state.downloads.forEach((item) => {
+    const li = document.createElement("li");
+    li.className = "download-item";
+
+    const info = document.createElement("div");
+    info.className = "download-item__info";
+
+    const name = document.createElement("span");
+    name.className = "download-item__name";
+    name.textContent = item.name || item.path || "Downloaded media";
+    name.title = item.name || item.path || "";
+
+    const meta = document.createElement("span");
+    meta.className = "download-item__meta";
+    meta.textContent = [item.time, shortenPath(item.path || "")].filter(Boolean).join(" · ");
+
+    info.appendChild(name);
+    info.appendChild(meta);
+
+    const actions = document.createElement("div");
+    actions.className = "download-item__actions";
+
+    const openBtn = document.createElement("button");
+    openBtn.className = "action-btn";
+    openBtn.textContent = "Open";
+    openBtn.title = "Play / Open file";
+    openBtn.addEventListener("click", () => {
+      if (item.path && window.go?.main?.App?.OpenFile) {
+        window.go.main.App.OpenFile(item.path);
+      }
+    });
+
+    const folderBtn = document.createElement("button");
+    folderBtn.className = "action-btn";
+    folderBtn.textContent = "Folder";
+    folderBtn.title = "Open containing folder";
+    folderBtn.addEventListener("click", () => {
+      if (item.path && window.go?.main?.App?.OpenFolder) {
+        window.go.main.App.OpenFolder(item.path);
+      }
+    });
+
+    actions.appendChild(openBtn);
+    actions.appendChild(folderBtn);
+
+    li.appendChild(info);
+    li.appendChild(actions);
+    els.downloadList.appendChild(li);
+  });
 }
 
 function shortenPath(p) {
