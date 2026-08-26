@@ -225,6 +225,10 @@ els.folderBtn.addEventListener("click", async () => {
   }
 });
 
+if (els.urlInput) {
+  els.urlInput.addEventListener("input", updateDownloadButton);
+}
+
 // -- format toggle ----------------------------------------------------------
 
 els.formatBtns.forEach((btn) => {
@@ -296,6 +300,7 @@ function finishDownload() {
 }
 
 function updateDownloadButton() {
+  const hasUrl = els.urlInput && els.urlInput.value.trim().length > 0;
   if (!state.ytDlpReady) {
     els.downloadBtn.textContent = "Getting yt-dlp ready…";
     els.downloadBtn.disabled = true;
@@ -304,7 +309,7 @@ function updateDownloadButton() {
     els.downloadBtn.disabled = true;
   } else {
     els.downloadBtn.textContent = "Download";
-    els.downloadBtn.disabled = false;
+    els.downloadBtn.disabled = !hasUrl;
   }
 }
 
