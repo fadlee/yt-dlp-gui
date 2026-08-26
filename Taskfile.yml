@@ -1,0 +1,34 @@
+version: '3'
+
+tasks:
+  ensure-bin:
+    internal: true
+    cmds:
+      - '{{if eq OS "windows"}}if not exist build\bin mkdir build\bin{{else}}mkdir -p build/bin{{end}}'
+
+  dev:
+    desc: Run application in development mode
+    cmds:
+      - wails dev -tags webkit2_41
+
+  build:
+    desc: Build the native desktop binary using Wails
+    deps: [ensure-bin]
+    cmds:
+      - wails build -tags webkit2_41 {{if .VERSION}}-ldflags "-X main.Version={{.VERSION}}"{{end}}
+
+  build-windows:
+    desc: Build the Windows amd64 binary with Wails
+    deps: [ensure-bin]
+    cmds:
+      - wails build -platform windows/amd64 -o yt-dlp-gui-windows-amd64.exe {{if .VERSION}}-ldflags "-X main.Version={{.VERSION}}"{{end}}
+
+  test:
+    desc: Run Go tests
+    cmds:
+      - go test ./...
+
+  clean:
+    desc: Remove build artifacts
+    cmds:
+      - '{{if eq OS "windows"}}if exist build\bin rmdir /s /q build\bin{{else}}rm -rf build/bin{{end}}'
