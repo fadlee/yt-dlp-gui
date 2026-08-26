@@ -58,7 +58,7 @@ func (a *App) startup(ctx context.Context) {
 
 // PickDownloadFolder opens a native folder picker and returns the chosen path.
 func (a *App) PickDownloadFolder() (string, error) {
-	return wailsruntime.OpenDirectoryDialogWithOptions(a.ctx, wailsruntime.OpenDialogOptions{
+	return wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Title: "Choose download folder",
 	})
 }
