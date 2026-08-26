@@ -33,7 +33,7 @@ const els = {
 
 let state = {
   format: "video_best",
-  outputDir: "",
+  outputDir: localStorage.getItem("yt_dlp_folder") || "",
   ytDlpReady: false,
   downloading: false,
   currentUrl: "",
@@ -208,10 +208,14 @@ if (window.runtime?.EventsOn) {
 
 // -- default folder -------------------------------------------------------
 
-if (window.go?.main?.App?.DefaultDownloadFolder) {
+if (state.outputDir) {
+  els.folderLabel.textContent = shortenPath(state.outputDir);
+} else if (window.go?.main?.App?.DefaultDownloadFolder) {
   window.go.main.App.DefaultDownloadFolder().then((dir) => {
-    state.outputDir = dir;
-    els.folderLabel.textContent = shortenPath(dir);
+    if (!state.outputDir) {
+      state.outputDir = dir;
+      els.folderLabel.textContent = shortenPath(dir);
+    }
   });
 }
 
@@ -220,6 +224,7 @@ els.folderBtn.addEventListener("click", async () => {
     const dir = await window.go.main.App.PickDownloadFolder();
     if (dir) {
       state.outputDir = dir;
+      localStorage.setItem("yt_dlp_folder", dir);
       els.folderLabel.textContent = shortenPath(dir);
     }
   }
