@@ -17,6 +17,16 @@
         <button id="navSettingsBtn" class="nav-btn" title="Settings">Settings</button>
       </div>
     </header>
+    <div id="updateBanner" class="update-banner hidden">
+      <div class="update-banner__info">
+        <span class="update-banner__dot"></span>
+        <span id="updateBannerText">Update available!</span>
+      </div>
+      <div class="update-banner__actions">
+        <button id="updateAppBtn" class="btn-update">Update</button>
+        <button id="dismissUpdateBtn" class="btn-dismiss" title="Dismiss">×</button>
+      </div>
+    </div>
     <div id="mainView" class="view-panel">
       <section class="field">
       <input id="urlInput" class="url-input" type="text" placeholder="Paste a video URL…" autofocus />
@@ -108,6 +118,19 @@
         <div class="binary-path-row">
           <span class="binary-path-label">Location:</span>
           <span id="binDirLabel" class="binary-path-text">-</span>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group__header">
+          <span class="settings-group__title">Application Update</span>
+          <button id="checkAppUpdateBtn" class="link-btn">Check App Update</button>
+        </div>
+        <div class="binary-card">
+          <div class="binary-info">
+            <span class="binary-name">yt-dlp GUI</span>
+            <span id="appUpdateStatusLabel" class="binary-version">Up to date</span>
+          </div>
         </div>
       </div>
     </section>
