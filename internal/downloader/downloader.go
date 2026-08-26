@@ -47,6 +47,7 @@ func Run(ctx context.Context, cancelCtx context.Context, ytDlpPath string, opts 
 	args := buildArgs(opts)
 
 	cmd := exec.CommandContext(cancelCtx, ytDlpPath, args...)
+	hideWindow(cmd)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
