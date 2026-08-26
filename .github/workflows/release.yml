@@ -87,9 +87,46 @@ jobs:
           name: linux-binary
           path: build/bin/yt-dlp-gui-linux-amd64
 
+  build-macos:
+    name: Build macOS (Universal)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+
+      - name: Extract tag version
+        id: get_version
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build macOS App
+        run: |
+          wails build -platform darwin/universal -ldflags "-X main.Version=${{ steps.get_version.outputs.version }}"
+          cd build/bin
+          zip -r yt-dlp-gui-darwin-universal.zip "yt-dlp GUI.app"
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-binary
+          path: build/bin/yt-dlp-gui-darwin-universal.zip
+
   release:
     name: Create GitHub Release
-    needs: [build-windows, build-linux]
+    needs: [build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -113,6 +150,12 @@ jobs:
           name: linux-binary
           path: release-artifacts
 
+      - name: Download macOS Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-binary
+          path: release-artifacts
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -124,3 +167,4 @@ jobs:
           files: |
             release-artifacts/yt-dlp-gui-windows-amd64.exe
             release-artifacts/yt-dlp-gui-linux-amd64
+            release-artifacts/yt-dlp-gui-darwin-universal.zip
