@@ -127,6 +127,21 @@ func (a *App) OpenFile(filePath string) error {
 	return cmd.Start()
 }
 
+// CheckFilesExist checks whether each given file path still exists on disk.
+func (a *App) CheckFilesExist(filePaths []string) map[string]bool {
+	result := make(map[string]bool, len(filePaths))
+	for _, p := range filePaths {
+		if p == "" {
+			result[p] = false
+			continue
+		}
+		cleanPath := filepath.Clean(filepath.FromSlash(p))
+		_, err := os.Stat(cleanPath)
+		result[p] = err == nil
+	}
+	return result
+}
+
 // OpenFolder reveals the file in the file manager or opens its directory.
 func (a *App) OpenFolder(filePath string) error {
 	if filePath == "" {

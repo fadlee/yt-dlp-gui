@@ -138,6 +138,10 @@ applyTheme(state.theme);
 
 renderDownloadList();
 
+
+// Re-check file existence when window regains focus or periodically
+window.addEventListener("focus", () => checkDownloadedFilesStatus());
+setInterval(() => checkDownloadedFilesStatus(), 5000);
 // -- app version & footer init ------------------------------------------
 
 if (window.go?.main?.App?.GetAppVersion) {
@@ -435,6 +439,57 @@ function addDownloadItem(item) {
   renderDownloadList();
 }
 
+let fileStatusCache = {};
+
+async function checkDownloadedFilesStatus() {
+  if (!window.go?.main?.App?.CheckFilesExist || !state.downloads || state.downloads.length === 0) {
+    return;
+  }
+  const paths = state.downloads.map((d) => d.path).filter(Boolean);
+  if (paths.length === 0) return;
+  try {
+    const statusMap = await window.go.main.App.CheckFilesExist(paths);
+    fileStatusCache = statusMap || {};
+    updateMissingItemStyles();
+  } catch (err) {
+    console.error("Failed to check files status:", err);
+  }
+}
+
+function updateMissingItemStyles() {
+  if (!els.downloadList) return;
+  const items = els.downloadList.querySelectorAll(".download-item");
+  items.forEach((li) => {
+    const path = li.dataset.path;
+    if (!path || fileStatusCache[path] === undefined) return;
+    const exists = fileStatusCache[path];
+    const isMissing = !exists;
+    li.classList.toggle("is-missing", isMissing);
+    
+    const nameEl = li.querySelector(".download-item__name");
+    let tagEl = li.querySelector(".download-item__missing-tag");
+    const openBtn = li.querySelector(".action-btn-open");
+    if (isMissing) {
+      if (!tagEl && nameEl) {
+        tagEl = document.createElement("span");
+        tagEl.className = "download-item__missing-tag";
+        tagEl.textContent = "Moved / Deleted";
+        nameEl.appendChild(tagEl);
+      }
+      if (openBtn) {
+        openBtn.disabled = true;
+        openBtn.title = "File has been moved or deleted";
+      }
+    } else {
+      if (tagEl) tagEl.remove();
+      if (openBtn) {
+        openBtn.disabled = false;
+        openBtn.title = "Play / Open file";
+      }
+    }
+  });
+}
+
 function renderDownloadList() {
   updateFooter();
   if (!els.downloadList) return;
@@ -452,6 +507,13 @@ function renderDownloadList() {
   state.downloads.forEach((item) => {
     const li = document.createElement("li");
     li.className = "download-item";
+    if (item.path) li.dataset.path = item.path;
+
+    const exists = item.path ? fileStatusCache[item.path] : true;
+    const isMissing = exists === false;
+    if (isMissing) {
+      li.classList.add("is-missing");
+    }
 
     const info = document.createElement("div");
     info.className = "download-item__info";
@@ -460,6 +522,12 @@ function renderDownloadList() {
     name.className = "download-item__name";
     name.textContent = item.name || item.path || "Downloaded media";
     name.title = item.name || item.path || "";
+    if (isMissing) {
+      const tag = document.createElement("span");
+      tag.className = "download-item__missing-tag";
+      tag.textContent = "Moved / Deleted";
+      name.appendChild(tag);
+    }
 
     const meta = document.createElement("span");
     meta.className = "download-item__meta";
@@ -472,9 +540,10 @@ function renderDownloadList() {
     actions.className = "download-item__actions";
 
     const openBtn = document.createElement("button");
-    openBtn.className = "action-btn";
+    openBtn.className = "action-btn action-btn-open";
     openBtn.textContent = "Open";
-    openBtn.title = "Play / Open file";
+    openBtn.title = isMissing ? "File has been moved or deleted" : "Play / Open file";
+    if (isMissing) openBtn.disabled = true;
     openBtn.addEventListener("click", () => {
       if (item.path && window.go?.main?.App?.OpenFile) {
         window.go.main.App.OpenFile(item.path);
@@ -482,7 +551,7 @@ function renderDownloadList() {
     });
 
     const folderBtn = document.createElement("button");
-    folderBtn.className = "action-btn";
+    folderBtn.className = "action-btn action-btn-folder";
     folderBtn.textContent = "Folder";
     folderBtn.title = "Open containing folder";
     folderBtn.addEventListener("click", () => {
@@ -498,6 +567,8 @@ function renderDownloadList() {
     li.appendChild(actions);
     els.downloadList.appendChild(li);
   });
+
+  checkDownloadedFilesStatus();
 }
 
 function shortenPath(p) {
