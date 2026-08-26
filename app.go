@@ -114,6 +114,7 @@ func (a *App) OpenFile(filePath string) error {
 	if filePath == "" {
 		return nil
 	}
+	filePath = filepath.Clean(filepath.FromSlash(filePath))
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
@@ -131,17 +132,32 @@ func (a *App) OpenFolder(filePath string) error {
 	if filePath == "" {
 		return nil
 	}
-	dir := filePath
-	if fi, err := os.Stat(filePath); err == nil && !fi.IsDir() {
-		dir = filepath.Dir(filePath)
-	}
+	filePath = filepath.Clean(filepath.FromSlash(filePath))
+
+	fi, statErr := os.Stat(filePath)
+	isDir := statErr == nil && fi.IsDir()
+
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
-		cmd = exec.Command("explorer", "/select,", filePath)
+		if isDir {
+			cmd = exec.Command("explorer", filePath)
+		} else if statErr == nil {
+			cmd = exec.Command("explorer", "/select,", filePath)
+		} else {
+			cmd = exec.Command("explorer", filepath.Dir(filePath))
+		}
 	case "darwin":
-		cmd = exec.Command("open", "-R", filePath)
+		if isDir {
+			cmd = exec.Command("open", filePath)
+		} else {
+			cmd = exec.Command("open", "-R", filePath)
+		}
 	default: // linux
+		dir := filePath
+		if !isDir {
+			dir = filepath.Dir(filePath)
+		}
 		cmd = exec.Command("xdg-open", dir)
 	}
 	return cmd.Start()
