@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -47,6 +48,7 @@ func Run(ctx context.Context, cancelCtx context.Context, ytDlpPath string, opts 
 	args := buildArgs(opts)
 
 	cmd := exec.CommandContext(cancelCtx, ytDlpPath, args...)
+	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
 	hideWindow(cmd)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -96,6 +98,7 @@ func Run(ctx context.Context, cancelCtx context.Context, ytDlpPath string, opts 
 func buildArgs(opts Options) []string {
 	args := []string{
 		"--newline",
+		"--encoding", "utf-8",
 		"--no-mtime",
 		"-o", opts.OutputDir + "/%(title)s.%(ext)s",
 	}
