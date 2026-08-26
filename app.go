@@ -75,7 +75,8 @@ func (a *App) DefaultDownloadFolder() string {
 
 // StartDownload kicks off a download; progress comes back via the
 // "download:progress" event. formatStr is "video_best" or "audio_mp3".
-func (a *App) StartDownload(url, formatStr, outputDir string) error {
+// quality is "best", "1080p", "720p", "480p", etc.
+func (a *App) StartDownload(url, formatStr, quality, outputDir string) error {
 	format, err := downloader.FormatFromString(formatStr)
 	if err != nil {
 		return err
@@ -92,6 +93,7 @@ func (a *App) StartDownload(url, formatStr, outputDir string) error {
 		_ = downloader.Run(a.ctx, cancelCtx, a.ytDlpPath, downloader.Options{
 			URL:        url,
 			Format:     format,
+			Quality:    quality,
 			OutputDir:  outputDir,
 			FFmpegPath: a.ffmpegPath,
 		})

@@ -19,6 +19,7 @@ const els = {
   clearHistoryBtn: document.getElementById("clearHistoryBtn"),
   history: document.getElementById("history"),
   themeBtns: document.querySelectorAll(".theme-btn"),
+  qualitySelect: document.getElementById("qualitySelect"),
   ytDlpVerLabel: document.getElementById("ytDlpVerLabel"),
   ffmpegVerLabel: document.getElementById("ffmpegVerLabel"),
   binDirLabel: document.getElementById("binDirLabel"),
@@ -33,7 +34,16 @@ let state = {
   currentUrl: "",
   downloads: loadStoredDownloads(),
   theme: localStorage.getItem("yt_dlp_theme") || "dark",
+  quality: localStorage.getItem("yt_dlp_quality") || "best",
 };
+
+if (els.qualitySelect) {
+  els.qualitySelect.value = state.quality;
+  els.qualitySelect.addEventListener("change", (e) => {
+    state.quality = e.target.value;
+    localStorage.setItem("yt_dlp_quality", state.quality);
+  });
+}
 
 applyTheme(state.theme);
 
@@ -184,7 +194,7 @@ els.downloadBtn.addEventListener("click", async () => {
   setProgress(0, "", "");
 
   try {
-    await window.go.main.App.StartDownload(url, state.format, state.outputDir);
+    await window.go.main.App.StartDownload(url, state.format, state.quality, state.outputDir);
   } catch (err) {
     addHistory(`Failed to start: ${err}`, true);
     state.downloading = false;

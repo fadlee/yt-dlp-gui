@@ -23,6 +23,7 @@ const (
 type Options struct {
 	URL        string
 	Format     Format
+	Quality    string // e.g. "best", "1080p", "720p", "480p", "360p"
 	OutputDir  string
 	FFmpegPath string // optional; if empty, yt-dlp falls back to PATH or skips merging/audio extraction
 }
@@ -106,7 +107,22 @@ func buildArgs(opts Options) []string {
 	case FormatAudioMP3:
 		args = append(args, "-x", "--audio-format", "mp3")
 	default: // FormatVideoBest (default mp4)
-		args = append(args, "-f", "bv*+ba/b", "--merge-output-format", "mp4")
+		formatSelector := "bv*+ba/b"
+		switch opts.Quality {
+		case "2160p", "4k":
+			formatSelector = "bv*[height<=2160]+ba/b[height<=2160]"
+		case "1440p", "2k":
+			formatSelector = "bv*[height<=1440]+ba/b[height<=1440]"
+		case "1080p":
+			formatSelector = "bv*[height<=1080]+ba/b[height<=1080]"
+		case "720p":
+			formatSelector = "bv*[height<=720]+ba/b[height<=720]"
+		case "480p":
+			formatSelector = "bv*[height<=480]+ba/b[height<=480]"
+		case "360p":
+			formatSelector = "bv*[height<=360]+ba/b[height<=360]"
+		}
+		args = append(args, "-f", formatSelector, "--merge-output-format", "mp4")
 	}
 
 	args = append(args, opts.URL)
