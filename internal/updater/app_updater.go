@@ -149,7 +149,35 @@ func LaunchAppInstaller(installerPath string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
-		cmd = exec.Command(installerPath)
+		exePath, err := os.Executable()
+		if err != nil {
+			// Fallback: langsung jalankan installer jika path executable gagal didapat
+			cmd = exec.Command(installerPath)
+			return cmd.Start()
+		}
+
+		// Buat script batch helper untuk menunggu proses saat ini exit, replace file .exe lama, lalu jalankan file baru
+		batPath := filepath.Join(os.TempDir(), fmt.Sprintf("yt_dlp_gui_update_%d.bat", os.Getpid()))
+		// Script loop ping 1 detik untuk jeda, coba overwrite file hingga berhasil, lalu jalankan exe baru dan hapus bat
+		batContent := fmt.Sprintf(`@echo off
+:retry
+timeout /t 1 /nobreak >nul
+move /Y "%s" "%s" >nul 2>&1
+if errorlevel 1 (
+    goto retry
+)
+start "" "%s"
+del "%%~f0"
+`, installerPath, exePath, exePath)
+
+		if err := os.WriteFile(batPath, []byte(batContent), 0700); err != nil {
+			cmd = exec.Command(installerPath)
+			return cmd.Start()
+		}
+
+		cmd = exec.Command("cmd.exe", "/c", batPath)
+		hideWindow(cmd)
+		return cmd.Start()
 	case "darwin":
 		if strings.HasSuffix(installerPath, ".zip") {
 			dir := filepath.Dir(installerPath)
