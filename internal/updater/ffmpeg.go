@@ -16,7 +16,7 @@ const ffmpegReleaseAPI = "https://api.github.com/repos/eugeneware/ffmpeg-static/
 func FFmpegBinaryName() (string, error) {
 	switch runtime.GOOS {
 	case "windows":
-		return "ffmpeg-win32-x64.exe", nil
+		return "ffmpeg-win32-x64", nil
 	case "darwin":
 		if runtime.GOARCH == "arm64" {
 			return "ffmpeg-darwin-arm64", nil
