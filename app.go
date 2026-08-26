@@ -196,3 +196,28 @@ func (a *App) CheckAndUpdateBinaries() error {
 func (a *App) GetAppVersion() string {
 	return Version
 }
+
+// CheckAppUpdate queries GitHub Releases for a new app version.
+func (a *App) CheckAppUpdate() (*updater.AppUpdateInfo, error) {
+	u := updater.NewAppUpdater(updater.AppRepo)
+	return u.CheckAppUpdate(a.ctx, Version)
+}
+
+// ApplyAppUpdate downloads the new release asset and launches it.
+func (a *App) ApplyAppUpdate(assetURL string) error {
+	u := updater.NewAppUpdater(updater.AppRepo)
+	tmpPath, err := u.DownloadAppAsset(a.ctx, assetURL, func(downloaded, total int64) {
+		wailsruntime.EventsEmit(a.ctx, "app:update:progress", map[string]int64{
+			"downloaded": downloaded,
+			"total":      total,
+		})
+	})
+	if err != nil {
+		return err
+	}
+	if err := updater.LaunchAppInstaller(tmpPath); err != nil {
+		return err
+	}
+	wailsruntime.Quit(a.ctx)
+	return nil
+}

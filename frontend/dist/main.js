@@ -29,6 +29,12 @@ const els = {
   footerStatusText: document.getElementById("footerStatusText"),
   footerDownloadCount: document.getElementById("footerDownloadCount"),
   footerFolderBtn: document.getElementById("footerFolderBtn"),
+  updateBanner: document.getElementById("updateBanner"),
+  updateBannerText: document.getElementById("updateBannerText"),
+  updateAppBtn: document.getElementById("updateAppBtn"),
+  dismissUpdateBtn: document.getElementById("dismissUpdateBtn"),
+  checkAppUpdateBtn: document.getElementById("checkAppUpdateBtn"),
+  appUpdateStatusLabel: document.getElementById("appUpdateStatusLabel"),
 };
 
 let state = {
@@ -41,6 +47,84 @@ let state = {
   theme: localStorage.getItem("yt_dlp_theme") || "dark",
   quality: localStorage.getItem("yt_dlp_quality") || "best",
 };
+
+let appUpdateAssetURL = "";
+
+function checkForAppUpdates(manual = false) {
+  if (!window.go?.main?.App?.CheckAppUpdate) return;
+  if (els.appUpdateStatusLabel && manual) {
+    els.appUpdateStatusLabel.textContent = "Checking…";
+  }
+  window.go.main.App.CheckAppUpdate()
+    .then((info) => {
+      if (info && info.update_available && info.asset_url) {
+        appUpdateAssetURL = info.asset_url;
+        if (els.updateBannerText) {
+          els.updateBannerText.textContent = `New version available (${info.latest_version})`;
+        }
+        if (els.updateBanner) {
+          els.updateBanner.classList.remove("hidden");
+        }
+        if (els.appUpdateStatusLabel) {
+          els.appUpdateStatusLabel.textContent = `Update available: ${info.latest_version}`;
+        }
+      } else {
+        if (els.appUpdateStatusLabel) {
+          els.appUpdateStatusLabel.textContent = "Up to date";
+        }
+        if (manual) {
+          addHistory("yt-dlp GUI is up to date");
+        }
+      }
+    })
+    .catch((err) => {
+      if (els.appUpdateStatusLabel) {
+        els.appUpdateStatusLabel.textContent = "Check failed";
+      }
+      if (manual) {
+        addHistory(`App update check failed: ${err}`, true);
+      }
+    });
+}
+
+if (els.checkAppUpdateBtn) {
+  els.checkAppUpdateBtn.addEventListener("click", () => {
+    checkForAppUpdates(true);
+  });
+}
+
+if (els.updateAppBtn) {
+  els.updateAppBtn.addEventListener("click", () => {
+    if (!appUpdateAssetURL || !window.go?.main?.App?.ApplyAppUpdate) return;
+    els.updateAppBtn.disabled = true;
+    els.updateAppBtn.textContent = "Downloading…";
+    window.go.main.App.ApplyAppUpdate(appUpdateAssetURL).catch((err) => {
+      alert("Update failed: " + err);
+      els.updateAppBtn.disabled = false;
+      els.updateAppBtn.textContent = "Update";
+    });
+  });
+}
+
+if (els.dismissUpdateBtn) {
+  els.dismissUpdateBtn.addEventListener("click", () => {
+    if (els.updateBanner) {
+      els.updateBanner.classList.add("hidden");
+    }
+  });
+}
+
+if (window.runtime?.EventsOn) {
+  window.runtime.EventsOn("app:update:progress", (p) => {
+    if (p && p.total > 0 && els.updateAppBtn) {
+      const pct = Math.round((p.downloaded / p.total) * 100);
+      els.updateAppBtn.textContent = `${pct}%`;
+    }
+  });
+}
+
+// Check update after startup delay
+setTimeout(() => checkForAppUpdates(false), 3500);
 
 if (els.qualitySelect) {
   els.qualitySelect.value = state.quality;
