@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>yt-dlp GUI</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="app__header">
+      <span class="app__title">yt-dlp</span>
+      <span id="updaterStatus" class="app__status">checking…</span>
+    </header>
+
+    <section class="field">
+      <input id="urlInput" class="url-input" type="text" placeholder="Paste a video URL…" autofocus />
+    </section>
+
+    <section class="format-toggle" role="group" aria-label="Format">
+      <button class="format-btn is-active" data-format="video_best">Video</button>
+      <button class="format-btn" data-format="audio_mp3">Audio (MP3)</button>
+    </section>
+
+    <section class="field field--row">
+      <span id="folderLabel" class="folder-label">Downloads</span>
+      <button id="folderBtn" class="link-btn">Change</button>
+    </section>
+
+    <button id="downloadBtn" class="download-btn" disabled>Getting yt-dlp ready…</button>
+
+    <section id="progressSection" class="progress hidden">
+      <div class="progress__track">
+        <div id="progressBar" class="progress__bar"></div>
+      </div>
+      <div class="progress__meta">
+        <span id="progressPct">0%</span>
+        <span id="progressExtra"></span>
+      </div>
+      <button id="cancelBtn" class="cancel-btn">Cancel</button>
+    </section>
+
+    <ul id="history" class="history"></ul>
+  </main>
+
+  <script src="main.js"></script>
+</body>
+</html>

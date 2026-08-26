@@ -1,0 +1,129 @@
+package downloader
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
+
+	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+type Format string
+
+const (
+	FormatVideoBest Format = "video_best" // best video+audio, muxed
+	FormatAudioMP3  Format = "audio_mp3"  // extract audio as mp3
+)
+
+type Options struct {
+	URL        string
+	Format     Format
+	OutputDir  string
+	FFmpegPath string // optional; if empty, yt-dlp falls back to PATH or skips merging/audio extraction
+}
+
+type Progress struct {
+	Percent float64 `json:"percent"`
+	Speed   string  `json:"speed"`
+	ETA     string  `json:"eta"`
+	Status  string  `json:"status"` // "downloading" | "postprocessing" | "done" | "error"
+	Line    string  `json:"line"`
+}
+
+var progressRe = regexp.MustCompile(`\[download\]\s+(\d+\.\d)%.*?of.*?(?:at\s+([\d.]+\S*iB/s))?.*?(?:ETA\s+(\S+))?`)
+
+// Run downloads a single URL with yt-dlp, emitting "download:progress" events
+// to the frontend as it goes. ctx is the Wails context (for event emission);
+// cancelCtx is used to allow stopping the download early.
+func Run(ctx context.Context, cancelCtx context.Context, ytDlpPath string, opts Options) error {
+	args := buildArgs(opts)
+
+	cmd := exec.CommandContext(cancelCtx, ytDlpPath, args...)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	cmd.Stderr = cmd.Stdout // yt-dlp writes progress to stdout with --newline
+
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+
+	scanner := bufio.NewScanner(stdout)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for scanner.Scan() {
+		line := scanner.Text()
+		p := parseLine(line)
+		wailsruntime.EventsEmit(ctx, "download:progress", p)
+	}
+
+	err = cmd.Wait()
+	if err != nil {
+		if cancelCtx.Err() != nil {
+			// Cancelled by the user (context killed the process) — not a real error.
+			wailsruntime.EventsEmit(ctx, "download:progress", Progress{Status: "cancelled"})
+			return nil
+		}
+		wailsruntime.EventsEmit(ctx, "download:progress", Progress{Status: "error", Line: err.Error()})
+		return err
+	}
+
+	wailsruntime.EventsEmit(ctx, "download:progress", Progress{Status: "done", Percent: 100})
+	return nil
+}
+
+func buildArgs(opts Options) []string {
+	args := []string{
+		"--newline",
+		"--no-mtime",
+		"-o", opts.OutputDir + "/%(title)s.%(ext)s",
+	}
+
+	if opts.FFmpegPath != "" {
+		args = append(args, "--ffmpeg-location", opts.FFmpegPath)
+	}
+
+	switch opts.Format {
+	case FormatAudioMP3:
+		args = append(args, "-x", "--audio-format", "mp3")
+	default: // FormatVideoBest
+		args = append(args, "-f", "bv*+ba/b")
+	}
+
+	args = append(args, opts.URL)
+	return args
+}
+
+func parseLine(line string) Progress {
+	if strings.Contains(line, "[download]") {
+		if m := progressRe.FindStringSubmatch(line); m != nil {
+			pct, _ := strconv.ParseFloat(m[1], 64)
+			return Progress{
+				Percent: pct,
+				Speed:   m[2],
+				ETA:     m[3],
+				Status:  "downloading",
+				Line:    line,
+			}
+		}
+	}
+	if strings.Contains(line, "[ExtractAudio]") || strings.Contains(line, "[Merger]") || strings.Contains(line, "[ffmpeg]") {
+		return Progress{Status: "postprocessing", Line: line}
+	}
+	return Progress{Status: "downloading", Line: line}
+}
+
+func FormatFromString(s string) (Format, error) {
+	switch s {
+	case string(FormatVideoBest):
+		return FormatVideoBest, nil
+	case string(FormatAudioMP3):
+		return FormatAudioMP3, nil
+	default:
+		return "", fmt.Errorf("unknown format: %s", s)
+	}
+}
