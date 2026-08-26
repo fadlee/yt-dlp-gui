@@ -175,3 +175,8 @@ func (a *App) CheckAndUpdateBinaries() error {
 	wailsruntime.EventsEmit(a.ctx, "updater:ready", ytDlpPath)
 	return nil
 }
+
+// GetAppVersion returns the current application version.
+func (a *App) GetAppVersion() string {
+	return Version
+}

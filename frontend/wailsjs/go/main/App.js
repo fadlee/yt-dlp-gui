@@ -14,6 +14,10 @@ export function DefaultDownloadFolder() {
   return window['go']['main']['App']['DefaultDownloadFolder']();
 }
 
+export function GetAppVersion() {
+  return window['go']['main']['App']['GetAppVersion']();
+}
+
 export function GetBinaryInfo() {
   return window['go']['main']['App']['GetBinaryInfo']();
 }

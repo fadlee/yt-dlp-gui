@@ -24,6 +24,11 @@ const els = {
   ffmpegVerLabel: document.getElementById("ffmpegVerLabel"),
   binDirLabel: document.getElementById("binDirLabel"),
   updateBinariesBtn: document.getElementById("updateBinariesBtn"),
+  appVersionLabel: document.getElementById("appVersionLabel"),
+  footerStatusDot: document.getElementById("footerStatusDot"),
+  footerStatusText: document.getElementById("footerStatusText"),
+  footerDownloadCount: document.getElementById("footerDownloadCount"),
+  footerFolderBtn: document.getElementById("footerFolderBtn"),
 };
 
 let state = {
@@ -48,6 +53,43 @@ if (els.qualitySelect) {
 applyTheme(state.theme);
 
 renderDownloadList();
+
+// -- app version & footer init ------------------------------------------
+
+if (window.go?.main?.App?.GetAppVersion) {
+  window.go.main.App.GetAppVersion().then((ver) => {
+    if (els.appVersionLabel) {
+      els.appVersionLabel.textContent = ver.startsWith("v") ? ver : `v${ver}`;
+    }
+  });
+}
+
+if (els.footerFolderBtn) {
+  els.footerFolderBtn.addEventListener("click", () => {
+    if (state.outputDir && window.go?.main?.App?.OpenFolder) {
+      window.go.main.App.OpenFolder(state.outputDir);
+    }
+  });
+}
+
+function updateFooter() {
+  if (els.footerDownloadCount) {
+    const count = state.downloads ? state.downloads.length : 0;
+    els.footerDownloadCount.textContent = `${count} ${count === 1 ? "file" : "files"}`;
+  }
+  if (els.footerStatusDot && els.footerStatusText) {
+    if (state.downloading) {
+      els.footerStatusDot.className = "status-dot";
+      els.footerStatusText.textContent = "Downloading…";
+    } else if (state.ytDlpReady) {
+      els.footerStatusDot.className = "status-dot is-ready";
+      els.footerStatusText.textContent = "Engine ready";
+    } else {
+      els.footerStatusDot.className = "status-dot";
+      els.footerStatusText.textContent = "Initializing…";
+    }
+  }
+}
 
 if (els.clearHistoryBtn) {
   els.clearHistoryBtn.addEventListener("click", () => {
@@ -135,39 +177,51 @@ if (els.updateBinariesBtn) {
 
 // -- updater status -----------------------------------------------------
 
-window.runtime.EventsOn("updater:status", (status) => {
-  els.updaterStatus.textContent = status;
-});
+if (window.runtime?.EventsOn) {
+  window.runtime.EventsOn("updater:status", (status) => {
+    els.updaterStatus.textContent = status;
+  });
 
-window.runtime.EventsOn("updater:ready", () => {
-  state.ytDlpReady = true;
-  els.updaterStatus.textContent = "ready";
-  updateDownloadButton();
-});
+  window.runtime.EventsOn("updater:ready", () => {
+    state.ytDlpReady = true;
+    els.updaterStatus.textContent = "ready";
+    updateDownloadButton();
+    updateFooter();
+    refreshBinaryInfo();
+  });
 
-window.runtime.EventsOn("updater:error", (msg) => {
-  els.updaterStatus.textContent = "update failed";
-  addHistory(`Couldn't prepare yt-dlp: ${msg}`, true);
-});
+  window.runtime.EventsOn("updater:error", (msg) => {
+    els.updaterStatus.textContent = "update failed";
+    addHistory(`Couldn't prepare yt-dlp: ${msg}`, true);
+    if (els.footerStatusDot && els.footerStatusText) {
+      els.footerStatusDot.className = "status-dot is-error";
+      els.footerStatusText.textContent = "Engine error";
+    }
+  });
 
-window.runtime.EventsOn("updater:warning", (msg) => {
-  // Non-fatal (e.g. ffmpeg unavailable) — app stays usable, just note it.
-  refreshBinaryInfo();
-  addHistory(`Warning: ${msg}`, true);
-});
+  window.runtime.EventsOn("updater:warning", (msg) => {
+    // Non-fatal (e.g. ffmpeg unavailable) — app stays usable, just note it.
+    refreshBinaryInfo();
+    addHistory(`Warning: ${msg}`, true);
+  });
+}
 
 // -- default folder -------------------------------------------------------
 
-window.go.main.App.DefaultDownloadFolder().then((dir) => {
-  state.outputDir = dir;
-  els.folderLabel.textContent = shortenPath(dir);
-});
-
-els.folderBtn.addEventListener("click", async () => {
-  const dir = await window.go.main.App.PickDownloadFolder();
-  if (dir) {
+if (window.go?.main?.App?.DefaultDownloadFolder) {
+  window.go.main.App.DefaultDownloadFolder().then((dir) => {
     state.outputDir = dir;
     els.folderLabel.textContent = shortenPath(dir);
+  });
+}
+
+els.folderBtn.addEventListener("click", async () => {
+  if (window.go?.main?.App?.PickDownloadFolder) {
+    const dir = await window.go.main.App.PickDownloadFolder();
+    if (dir) {
+      state.outputDir = dir;
+      els.folderLabel.textContent = shortenPath(dir);
+    }
   }
 });
 
@@ -180,7 +234,6 @@ els.formatBtns.forEach((btn) => {
     state.format = btn.dataset.format;
   });
 });
-
 // -- download ---------------------------------------------------------------
 
 els.downloadBtn.addEventListener("click", async () => {
@@ -190,6 +243,7 @@ els.downloadBtn.addEventListener("click", async () => {
   state.currentUrl = url;
   state.downloading = true;
   updateDownloadButton();
+  updateFooter();
   els.progressSection.classList.remove("hidden");
   setProgress(0, "", "");
 
@@ -199,6 +253,7 @@ els.downloadBtn.addEventListener("click", async () => {
     addHistory(`Failed to start: ${err}`, true);
     state.downloading = false;
     updateDownloadButton();
+    updateFooter();
   }
 });
 
@@ -206,40 +261,39 @@ els.cancelBtn.addEventListener("click", async () => {
   await window.go.main.App.CancelDownload();
   els.progressExtra.textContent = "Cancelling…";
 });
-
-window.runtime.EventsOn("download:progress", (p) => {
-  if (p.status === "downloading") {
-    setProgress(p.percent || 0, p.speed || "", p.eta ? `ETA ${p.eta}` : "");
-  } else if (p.status === "postprocessing") {
-    els.progressExtra.textContent = "Converting…";
-  } else if (p.status === "done") {
-    setProgress(100, "", "");
-    const name = p.filename || p.filePath || state.currentUrl;
-    addDownloadItem({
-      name: name,
-      path: p.filePath || (state.outputDir ? `${state.outputDir}/${name}` : name),
-      url: state.currentUrl,
-      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    });
-    els.urlInput.value = "";
-    state.currentUrl = "";
-    finishDownload();
-  } else if (p.status === "cancelled") {
-    addHistory("Cancelled", true);
-    finishDownload();
-  } else if (p.status === "error") {
-    addHistory(`Download failed: ${p.line}`, true);
-    finishDownload();
-  }
-});
-
+if (window.runtime?.EventsOn) {
+  window.runtime.EventsOn("download:progress", (p) => {
+    if (p.status === "downloading") {
+      setProgress(p.percent || 0, p.speed || "", p.eta ? `ETA ${p.eta}` : "");
+    } else if (p.status === "postprocessing") {
+      els.progressExtra.textContent = "Converting…";
+    } else if (p.status === "done") {
+      setProgress(100, "", "");
+      const name = p.filename || p.filePath || state.currentUrl;
+      addDownloadItem({
+        name: name,
+        path: p.filePath || (state.outputDir ? `${state.outputDir}/${name}` : name),
+        url: state.currentUrl,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      });
+      els.urlInput.value = "";
+      state.currentUrl = "";
+      finishDownload();
+    } else if (p.status === "cancelled") {
+      addHistory("Cancelled", true);
+      finishDownload();
+    } else if (p.status === "error") {
+      addHistory(`Download failed: ${p.line}`, true);
+      finishDownload();
+    }
+  });
+}
 function finishDownload() {
   state.downloading = false;
   updateDownloadButton();
+  updateFooter();
   setTimeout(() => els.progressSection.classList.add("hidden"), 1500);
 }
-
-// -- helpers ------------------------------------------------------------
 
 function updateDownloadButton() {
   if (!state.ytDlpReady) {
@@ -288,6 +342,7 @@ function addDownloadItem(item) {
 }
 
 function renderDownloadList() {
+  updateFooter();
   if (!els.downloadList) return;
   els.downloadList.innerHTML = "";
   if (!state.downloads || state.downloads.length === 0) {

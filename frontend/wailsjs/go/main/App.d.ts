@@ -8,6 +8,8 @@ export function CheckAndUpdateBinaries():Promise<void>;
 
 export function DefaultDownloadFolder():Promise<string>;
 
+export function GetAppVersion():Promise<string>;
+
 export function GetBinaryInfo():Promise<updater.BinaryInfo>;
 
 export function OpenFile(arg1:string):Promise<void>;
