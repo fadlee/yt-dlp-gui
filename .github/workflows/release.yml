@@ -116,7 +116,7 @@ jobs:
         run: |
           wails build -platform darwin/universal -ldflags "-X main.Version=${{ steps.get_version.outputs.version }}"
           cd build/bin
-          zip -r yt-dlp-gui-darwin-universal.zip "yt-dlp GUI.app"
+          zip -r yt-dlp-gui-darwin-universal.zip yt-dlp-gui.app
 
       - name: Upload macOS Artifact
         uses: actions/upload-artifact@v4
