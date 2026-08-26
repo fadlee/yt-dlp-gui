@@ -8,11 +8,17 @@
 <body>
   <main class="app">
     <header class="app__header">
-      <span class="app__title">yt-dlp</span>
-      <span id="updaterStatus" class="app__status">checking…</span>
+      <div class="app__header-left">
+        <span class="app__title">yt-dlp GUI</span>
+        <span id="updaterStatus" class="app__status">checking…</span>
+      </div>
+      <div class="nav-tabs">
+        <button id="navMainBtn" class="nav-btn is-active" title="Downloader">Downloads</button>
+        <button id="navSettingsBtn" class="nav-btn" title="Settings">Settings</button>
+      </div>
     </header>
-
-    <section class="field">
+    <div id="mainView" class="view-panel">
+      <section class="field">
       <input id="urlInput" class="url-input" type="text" placeholder="Paste a video URL…" autofocus />
     </section>
 
@@ -47,6 +53,51 @@
       <ul id="downloadList" class="download-list">
         <li class="empty-state" id="emptyState">No downloaded files yet</li>
       </ul>
+    </section>
+    </div>
+    <section id="settingsView" class="settings-view hidden">
+      <div class="settings-group">
+        <span class="settings-group__title">Appearance</span>
+        <div class="settings-row">
+          <span class="settings-row__label">Theme</span>
+          <div class="theme-toggle" role="group" aria-label="Theme">
+            <button id="themeDarkBtn" class="theme-btn is-active" data-theme="dark">Dark</button>
+            <button id="themeLightBtn" class="theme-btn" data-theme="light">Light</button>
+            <button id="themeSystemBtn" class="theme-btn" data-theme="system">System</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <span class="settings-group__title">Download Defaults</span>
+        <div class="settings-row">
+          <span class="settings-row__label">Video Format</span>
+          <span class="settings-row__val">MP4 (Video + Audio)</span>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group__header">
+          <span class="settings-group__title">Binaries & Dependencies</span>
+          <button id="updateBinariesBtn" class="link-btn">Check & Update</button>
+        </div>
+        <div class="binary-card">
+          <div class="binary-info">
+            <span class="binary-name">yt-dlp</span>
+            <span id="ytDlpVerLabel" class="binary-version">Checking…</span>
+          </div>
+        </div>
+        <div class="binary-card">
+          <div class="binary-info">
+            <span class="binary-name">ffmpeg</span>
+            <span id="ffmpegVerLabel" class="binary-version">Checking…</span>
+          </div>
+        </div>
+        <div class="binary-path-row">
+          <span class="binary-path-label">Location:</span>
+          <span id="binDirLabel" class="binary-path-text">-</span>
+        </div>
+      </div>
     </section>
     <ul id="history" class="history hidden"></ul>
 

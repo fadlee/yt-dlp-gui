@@ -144,3 +144,32 @@ func (a *App) OpenFolder(filePath string) error {
 	}
 	return cmd.Start()
 }
+
+// GetBinaryInfo returns current installed versions of yt-dlp and ffmpeg.
+func (a *App) GetBinaryInfo() updater.BinaryInfo {
+	return updater.GetInfo(a.binDir)
+}
+
+// CheckAndUpdateBinaries forces checking and updating yt-dlp and ffmpeg.
+func (a *App) CheckAndUpdateBinaries() error {
+	onProgress := func(status string) {
+		wailsruntime.EventsEmit(a.ctx, "updater:status", status)
+	}
+
+	ytDlpPath, err := updater.EnsureLatest(a.binDir, onProgress)
+	if err != nil {
+		wailsruntime.EventsEmit(a.ctx, "updater:error", "yt-dlp: "+err.Error())
+		return err
+	}
+	a.ytDlpPath = ytDlpPath
+
+	ffmpegPath, err := updater.EnsureFFmpeg(a.binDir, onProgress)
+	if err != nil {
+		wailsruntime.EventsEmit(a.ctx, "updater:warning", "ffmpeg: "+err.Error())
+	} else {
+		a.ffmpegPath = ffmpegPath
+	}
+
+	wailsruntime.EventsEmit(a.ctx, "updater:ready", ytDlpPath)
+	return nil
+}

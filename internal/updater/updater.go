@@ -17,6 +17,22 @@ type Release struct {
 	Assets  []Asset `json:"assets"`
 }
 
+type BinaryInfo struct {
+	YtDlpVersion  string `json:"ytDlpVersion"`
+	FFmpegVersion string `json:"ffmpegVersion"`
+	BinDir        string `json:"binDir"`
+}
+
+func GetInfo(binDir string) BinaryInfo {
+	ytVer, _ := os.ReadFile(filepath.Join(binDir, "yt-dlp.version"))
+	ffVer, _ := os.ReadFile(filepath.Join(binDir, "ffmpeg.version"))
+	return BinaryInfo{
+		YtDlpVersion:  string(ytVer),
+		FFmpegVersion: string(ffVer),
+		BinDir:        binDir,
+	}
+}
+
 type Asset struct {
 	Name               string `json:"name"`
 	BrowserDownloadURL string `json:"browser_download_url"`
@@ -24,7 +40,6 @@ type Asset struct {
 
 // ProgressFunc is called with a human-readable status while updating.
 type ProgressFunc func(status string)
-
 // BinaryName returns the yt-dlp release asset name for the current OS/arch.
 func BinaryName() (string, error) {
 	switch runtime.GOOS {

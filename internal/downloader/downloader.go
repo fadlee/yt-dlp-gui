@@ -105,8 +105,8 @@ func buildArgs(opts Options) []string {
 	switch opts.Format {
 	case FormatAudioMP3:
 		args = append(args, "-x", "--audio-format", "mp3")
-	default: // FormatVideoBest
-		args = append(args, "-f", "bv*+ba/b")
+	default: // FormatVideoBest (default mp4)
+		args = append(args, "-f", "bv*+ba/b", "--merge-output-format", "mp4")
 	}
 
 	args = append(args, opts.URL)

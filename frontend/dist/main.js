@@ -1,5 +1,9 @@
 const els = {
   updaterStatus: document.getElementById("updaterStatus"),
+  navMainBtn: document.getElementById("navMainBtn"),
+  navSettingsBtn: document.getElementById("navSettingsBtn"),
+  mainView: document.getElementById("mainView"),
+  settingsView: document.getElementById("settingsView"),
   urlInput: document.getElementById("urlInput"),
   formatBtns: document.querySelectorAll(".format-btn"),
   folderLabel: document.getElementById("folderLabel"),
@@ -14,6 +18,11 @@ const els = {
   emptyState: document.getElementById("emptyState"),
   clearHistoryBtn: document.getElementById("clearHistoryBtn"),
   history: document.getElementById("history"),
+  themeBtns: document.querySelectorAll(".theme-btn"),
+  ytDlpVerLabel: document.getElementById("ytDlpVerLabel"),
+  ffmpegVerLabel: document.getElementById("ffmpegVerLabel"),
+  binDirLabel: document.getElementById("binDirLabel"),
+  updateBinariesBtn: document.getElementById("updateBinariesBtn"),
 };
 
 let state = {
@@ -23,7 +32,10 @@ let state = {
   downloading: false,
   currentUrl: "",
   downloads: loadStoredDownloads(),
+  theme: localStorage.getItem("yt_dlp_theme") || "dark",
 };
+
+applyTheme(state.theme);
 
 renderDownloadList();
 
@@ -32,6 +44,82 @@ if (els.clearHistoryBtn) {
     state.downloads = [];
     saveStoredDownloads();
     renderDownloadList();
+  });
+}
+
+// -- navigation ---------------------------------------------------------
+
+els.navMainBtn.addEventListener("click", () => switchTab("main"));
+els.navSettingsBtn.addEventListener("click", () => {
+  switchTab("settings");
+  refreshBinaryInfo();
+});
+
+function switchTab(tab) {
+  if (tab === "main") {
+    els.navMainBtn.classList.add("is-active");
+    els.navSettingsBtn.classList.remove("is-active");
+    els.mainView.classList.remove("hidden");
+    els.settingsView.classList.add("hidden");
+  } else {
+    els.navSettingsBtn.classList.add("is-active");
+    els.navMainBtn.classList.remove("is-active");
+    els.settingsView.classList.remove("hidden");
+    els.mainView.classList.add("hidden");
+  }
+}
+
+// -- theme management ----------------------------------------------------
+
+els.themeBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const theme = btn.dataset.theme;
+    state.theme = theme;
+    localStorage.setItem("yt_dlp_theme", theme);
+    applyTheme(theme);
+  });
+});
+
+function applyTheme(theme) {
+  els.themeBtns.forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.theme === theme);
+  });
+
+  let effectiveTheme = theme;
+  if (theme === "system") {
+    effectiveTheme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  }
+  document.body.setAttribute("data-theme", effectiveTheme);
+}
+
+// -- binary info and manual updater -------------------------------------
+
+async function refreshBinaryInfo() {
+  if (!window.go?.main?.App?.GetBinaryInfo) return;
+  try {
+    const info = await window.go.main.App.GetBinaryInfo();
+    els.ytDlpVerLabel.textContent = info.ytDlpVersion || "Not downloaded";
+    els.ffmpegVerLabel.textContent = info.ffmpegVersion || "Not downloaded";
+    els.binDirLabel.textContent = shortenPath(info.binDir || "-");
+    els.binDirLabel.title = info.binDir || "";
+  } catch (err) {
+    els.ytDlpVerLabel.textContent = "Error reading info";
+  }
+}
+
+if (els.updateBinariesBtn) {
+  els.updateBinariesBtn.addEventListener("click", async () => {
+    els.updateBinariesBtn.disabled = true;
+    els.updateBinariesBtn.textContent = "Updating…";
+    try {
+      await window.go.main.App.CheckAndUpdateBinaries();
+      await refreshBinaryInfo();
+    } catch (err) {
+      addHistory(`Binary update failed: ${err}`, true);
+    } finally {
+      els.updateBinariesBtn.disabled = false;
+      els.updateBinariesBtn.textContent = "Check & Update";
+    }
   });
 }
 
@@ -54,6 +142,7 @@ window.runtime.EventsOn("updater:error", (msg) => {
 
 window.runtime.EventsOn("updater:warning", (msg) => {
   // Non-fatal (e.g. ffmpeg unavailable) — app stays usable, just note it.
+  refreshBinaryInfo();
   addHistory(`Warning: ${msg}`, true);
 });
 

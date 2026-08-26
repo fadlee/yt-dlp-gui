@@ -6,8 +6,16 @@ export function CancelDownload() {
   return window['go']['main']['App']['CancelDownload']();
 }
 
+export function CheckAndUpdateBinaries() {
+  return window['go']['main']['App']['CheckAndUpdateBinaries']();
+}
+
 export function DefaultDownloadFolder() {
   return window['go']['main']['App']['DefaultDownloadFolder']();
+}
+
+export function GetBinaryInfo() {
+  return window['go']['main']['App']['GetBinaryInfo']();
 }
 
 export function OpenFile(arg1) {
